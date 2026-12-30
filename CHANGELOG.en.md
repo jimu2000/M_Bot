@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.75] - 2026-12-30
+
+- **Firewall header split into two rows, fixing whole-page horizontal scrolling on phones**: v3.73/v3.74 squeezed account, region, cloud/local tabs and refresh into one nowrap row (horizontal scroll + select min-widths), which stretched the whole page wider than a 390px phone viewport and clipped content off-screen. The header is now two rows: account | region (equal-width selects) on the first, cloud/local tabs (equal split, full width) plus refresh on the second; each row flexes equally with `min-width: 0` and long option names truncate instead of overflowing. Verified with a real 390px render: `scrollWidth == 390`, no overflow. New regression test `tests/test_firewall_two_rows_v375.py`.
+
 ## [3.74] - 2026-12-30
 
 - **Cloud firewall `--vcn-id` allowlist fix + wider account/region selects**: v3.73 tenancy listing passes `--vcn-id` per VCN, but the OCI CLI argument allowlist (`oci/client.py`, anti option-injection) did not include it, so the real panel failed with "disallowed OCI CLI argument: '--vcn-id'" (unit tests used a FakeCli that skips the allowlist). `--vcn-id` is now a value flag, Rust batch38 (pure spec + main.rs) synced, and a repo-wide audit found no other missing OCI flags. Header account/region selects were squeezed to one character on phones; they now have min-widths (168px/148px) with horizontal scrolling. New regression test `tests/test_firewall_vcn_id_v374.py`.

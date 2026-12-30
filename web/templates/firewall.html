@@ -9,19 +9,23 @@
 <div class="page-head fw-head">
   <h1>防火墙</h1>
   <div class="fw-head-controls">
-    <label class="fw-field">
-      <span>账号</span>
-      <select id="profile-select" aria-label="切换账号"></select>
-    </label>
-    <label class="fw-field" id="region-wrap" hidden>
-      <span>区域</span>
-      <select id="region-select" aria-label="切换区域"></select>
-    </label>
-    <div class="fw-tabs" role="tablist" aria-label="防火墙类型">
-      <button type="button" class="fw-tab is-active" id="fw-tab-cloud" role="tab" aria-selected="true">云防火墙</button>
-      <button type="button" class="fw-tab" id="fw-tab-local" role="tab" aria-selected="false">本机防火墙</button>
+    <div class="fw-head-row fw-head-row-selects">
+      <label class="fw-field">
+        <span>账号</span>
+        <select id="profile-select" aria-label="切换账号"></select>
+      </label>
+      <label class="fw-field" id="region-wrap" hidden>
+        <span>区域</span>
+        <select id="region-select" aria-label="切换区域"></select>
+      </label>
     </div>
-    <button type="button" class="btn" id="btn-refresh-firewall">↻ 刷新</button>
+    <div class="fw-head-row fw-head-row-tabs">
+      <div class="fw-tabs" role="tablist" aria-label="防火墙类型">
+        <button type="button" class="fw-tab is-active" id="fw-tab-cloud" role="tab" aria-selected="true">云防火墙</button>
+        <button type="button" class="fw-tab" id="fw-tab-local" role="tab" aria-selected="false">本机防火墙</button>
+      </div>
+      <button type="button" class="btn" id="btn-refresh-firewall">↻ 刷新</button>
+    </div>
   </div>
 </div>
 

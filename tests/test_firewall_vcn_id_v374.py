@@ -21,10 +21,12 @@ class VcnIdAllowlistTest(unittest.TestCase):
                     "rust/batch38-core/src/main.rs"):
             self.assertIn("--vcn-id", (ROOT / rel).read_text(), rel)
 
-    def test_dropdown_min_width(self):
+    def test_dropdown_not_squeezed(self):
+        # v3.74 曾用 min-width 168/148px 防挤窄，但一行布局在 390px
+        # 把整页撑出横滚；v3.75 改两行等分（见 test_firewall_two_rows_v375）。
         css = (ROOT / "web/static/css/pages-extra.css").read_text()
-        self.assertIn("min-width: 168px", css)
-        self.assertIn("#region-select { min-width: 148px; }", css)
+        self.assertIn(".fw-head-row-selects .fw-field { flex: 1 1 0;",
+                      css)
 
 
 if __name__ == "__main__":
