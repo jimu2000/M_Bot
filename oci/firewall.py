@@ -526,6 +526,67 @@ def list_firewall_for_instance(cli, instance_id, compartment_id=None,
     }
 
 
+def list_firewall_for_tenant(cli, compartment_id=None, region=None):
+    """列整个租户（compartment）全部安全列表 / NSG 及入方向规则（只读）。
+
+    不用先选实例：逐个 VCN 列安全列表，再列 compartment 下全部
+    NSG。返回形状与 list_firewall_for_instance 一致，另带
+    scope="tenant" 与 vcns 计数；安全列表带 vcn_id / vcn_name
+    标注归属。无 VCN 时返回空列表（不报错）。
+    """
+    if not compartment_id:
+        raise ValueError("缺少 compartment_id，无法列整个租户的防火墙")
+    vcns = _unwrap(cli.run([
+        "network", "vcn", "list",
+        "--compartment-id", compartment_id, "--all"])) or []
+    security_lists = []
+    vcn_count = 0
+    for vcn in vcns:
+        if (vcn.get("lifecycle-state") or "AVAILABLE") != "AVAILABLE":
+            continue
+        vcn_count += 1
+        vcn_id = vcn.get("id")
+        lists = _unwrap(cli.run([
+            "network", "security-list", "list",
+            "--compartment-id", compartment_id,
+            "--vcn-id", vcn_id, "--all"])) or []
+        for sl in lists:
+            if (sl.get("lifecycle-state") or "AVAILABLE") != "AVAILABLE":
+                continue
+            rules = sl.get("ingress-security-rules") or []
+            security_lists.append({
+                "id": sl.get("id"),
+                "display_name": sl.get("display-name") or sl.get("id"),
+                "vcn_id": vcn_id,
+                "vcn_name": vcn.get("display-name") or vcn_id,
+                "ingress_rules": [normalize_rule(r) for r in rules],
+            })
+    nsgs = []
+    nsg_list = _unwrap(cli.run([
+        "network", "nsg", "list",
+        "--compartment-id", compartment_id, "--all"])) or []
+    for nsg in nsg_list:
+        if (nsg.get("lifecycle-state") or "AVAILABLE") != "AVAILABLE":
+            continue
+        nsg_id = nsg.get("id")
+        rules = _list_nsg_rules(cli, nsg_id, region=region)
+        ingress = [r for r in rules
+                   if (r.get("direction") or "INGRESS") == "INGRESS"]
+        nsgs.append({
+            "id": nsg_id,
+            "display_name": nsg.get("display-name") or nsg_id,
+            "vcn_id": nsg.get("vcn-id"),
+            "ingress_rules": [normalize_rule(r) for r in ingress],
+        })
+    return {
+        "scope": "tenant",
+        "vcns": vcn_count,
+        "security_lists": security_lists,
+        "nsgs": nsgs,
+        "shared_warning": SHARED_GROUP_WARNING,
+    }
+
+
 def _ingress_only(rules):
     """只留入方向规则（NSG 规则带 direction；缺省按 INGRESS）。"""
     return [r for r in rules
@@ -722,28 +783,48 @@ def preview_allow(cli, *, instance_id, port, source, target_type=None,
         kind, target = picked
     else:
         kind, target = targets[0]
+    return _preview_allow_on_target(
+        cli, kind, target["id"], port, source, region=region)
+
+
+def _preview_allow_on_target(cli, kind, target_id, port, source,
+                             region=None):
+    """对指定安全列表 / NSG 做一键放行只读预览（不用实例）。"""
     rule = validate_rule_input(
         "tcp", port_min=port, port_max=port, source=source,
         description=ALLOW_RULE_DESCRIPTION.format(port=port))
     if kind == TARGET_SECURITY_LIST:
-        sl = _get_security_list(cli, target["id"], region=region)
+        sl = _get_security_list(cli, target_id, region=region)
         raw_rules = sl.get("ingress-security-rules") or []
     else:
-        raw_rules = [r for r in _list_nsg_rules(cli, target["id"],
+        raw_rules = [r for r in _list_nsg_rules(cli, target_id,
                                                  region=region)
                      if (r.get("direction") or "INGRESS") == "INGRESS"]
     existing = next(
         (r for r in raw_rules if _rule_allows_port(r, port, source)),
         None)
     result = {"already_allowed": existing is not None,
-              "target_type": kind, "target_id": target["id"],
+              "target_type": kind, "target_id": target_id,
               "rule": rule, "shared_warning": SHARED_GROUP_WARNING}
     if existing is not None:
         result["existing_rule"] = normalize_rule(existing)
     return result
 
 
-def allow_port(cli, *, instance_id, port, source, target_type=None,
+def preview_allow_target(cli, *, target_type, target_id, port, source,
+                         region=None):
+    """租户模式一键放行预览：直接对选定的安全列表 / NSG，不用实例。"""
+    if target_type not in TARGET_TYPES or not target_id:
+        raise ValueError(
+            "target_type / target_id 须同时提供且 target_type 为 "
+            f"{TARGET_SECURITY_LIST} 或 {TARGET_NSG}")
+    port = _validate_port(port, "port")
+    source = normalize_source(source)
+    return _preview_allow_on_target(cli, target_type, target_id, port,
+                                    source, region=region)
+
+
+def allow_port(cli, *, instance_id=None, port, source, target_type=None,
                target_id=None, compartment_id=None, region=None,
                description=None):
     """一键放行：给实例所在子网的防火墙加一条“只开 port 一个 TCP
@@ -757,10 +838,15 @@ def allow_port(cli, *, instance_id, port, source, target_type=None,
     返回 {"already_allowed", "target_type", "target_id", "rule",
           "shared_warning"}。
     """
-    preview = preview_allow(
-        cli, instance_id=instance_id, port=port, source=source,
-        target_type=target_type, target_id=target_id,
-        compartment_id=compartment_id, region=region)
+    if instance_id:
+        preview = preview_allow(
+            cli, instance_id=instance_id, port=port, source=source,
+            target_type=target_type, target_id=target_id,
+            compartment_id=compartment_id, region=region)
+    else:
+        preview = preview_allow_target(
+            cli, target_type=target_type, target_id=target_id,
+            port=port, source=source, region=region)
     if preview["already_allowed"]:
         return {"already_allowed": True,
                 "target_type": preview["target_type"],

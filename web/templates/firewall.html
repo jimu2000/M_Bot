@@ -17,63 +17,22 @@
       <span>区域</span>
       <select id="region-select" aria-label="切换区域"></select>
     </label>
+    <div class="fw-tabs" role="tablist" aria-label="防火墙类型">
+      <button type="button" class="fw-tab is-active" id="fw-tab-cloud" role="tab" aria-selected="true">云防火墙</button>
+      <button type="button" class="fw-tab" id="fw-tab-local" role="tab" aria-selected="false">本机防火墙</button>
+    </div>
     <button type="button" class="btn" id="btn-refresh-firewall">↻ 刷新</button>
   </div>
 </div>
 
 <p class="fw-intro">
-  两层都要放行才通：<strong>本机防火墙</strong>是面板所在机器的 UFW，
-  <strong>云防火墙</strong>是实例子网的安全列表 / NSG。所有改动先预览、再确认，
+  两层都要放行才通：<strong>云防火墙</strong>自动列整个租户的安全列表 / NSG（不用选实例），
+  <strong>本机防火墙</strong>是面板所在机器的 UFW。所有改动先预览、再确认，
   不会在后台自动开端口。
 </p>
 
-{# ================= 本机防火墙（UFW） ================= #}
-<section class="card fw-card" id="fw-local-card">
-  <h2 class="card-title">本机防火墙（UFW）
-    <span class="badge badge-gray" id="fw-local-badge">加载中…</span>
-  </h2>
-  <div class="card-body">
-    <p class="fw-muted" id="fw-local-meta">面板所在机器的系统层防火墙。</p>
-    <div id="fw-local-error" class="fw-alert" hidden></div>
-    <div id="fw-local-body" hidden>
-      <div class="fw-local-actions">
-        <button type="button" class="btn" id="btn-local-toggle" hidden></button>
-        <button type="button" class="btn" id="btn-local-refresh">↻ 刷新本机规则</button>
-      </div>
-      <div class="fw-form-grid">
-        <label class="fw-field"><span>动作</span>
-          <select id="fw-local-action">
-            <option value="allow" selected>放行</option>
-            <option value="deny">拒绝（丢弃）</option>
-            <option value="reject">拒绝（回 RST）</option>
-            <option value="limit">限速放行</option>
-          </select>
-        </label>
-        <label class="fw-field"><span>端口</span>
-          <input type="number" id="fw-local-port" min="1" max="65535" placeholder="如 443">
-        </label>
-        <label class="fw-field"><span>协议</span>
-          <select id="fw-local-protocol">
-            <option value="tcp" selected>TCP</option>
-            <option value="udp">UDP</option>
-            <option value="any">TCP+UDP</option>
-          </select>
-        </label>
-        <label class="fw-field fw-field-wide"><span>来源 IP / CIDR（留空 = 全部）</span>
-          <datalist id="fw-instance-ips"><option value="0.0.0.0/0" label="全部来源"></option></datalist><input type="text" id="fw-local-source" list="fw-instance-ips" placeholder="如 203.0.113.0/24">
-        </label>
-        <label class="fw-field fw-field-wide"><span>备注（可选）</span>
-          <input type="text" id="fw-local-comment" maxlength="80" placeholder="如 panel-https">
-        </label>
-        <button type="button" class="btn btn-primary fw-submit" id="btn-local-add">添加本机规则</button>
-      </div>
-      <label class="fw-field fw-filter"><span>筛选规则</span><input type="text" id="fw-local-filter" placeholder="端口 / 来源 / 备注，如 443"></label>
-      <div id="fw-local-rules"></div>
-    </div>
-  </div>
-</section>
-
-{# ================= 云防火墙（安全列表 / NSG） ================= #}
+{# ================= 云防火墙（整个租户） ================= #}
+<div id="fw-panel-cloud">
 <div class="card fw-card fw-warning" id="fw-shared-warning">
   <strong>⚠️ 云防火墙是共享的</strong>
   <span>安全列表 / NSG 规则改动会影响共用它的所有资源（同一子网 / VNIC 下的所有实例），不只是当前这台。改前请确认影响范围。</span>
@@ -85,25 +44,16 @@
 </div>
 
 <div id="fw-body" hidden>
-  <section class="card fw-card">
-    <h2 class="card-title">云防火墙 · 选择实例</h2>
-    <div class="card-body">
-      <div class="fw-inline">
-        <select id="fw-instance-select" aria-label="选择实例">
-          <option value="">— 先选择实例 —</option>
-        </select>
-        <button type="button" class="btn btn-primary" id="btn-load-firewall">查看云防火墙</button>
-      </div>
-      <p class="fw-hint fw-break" id="fw-subnet-hint"></p>
-    </div>
-  </section>
-
-  <div id="fw-targets" hidden>
+    <p class="fw-hint" id="fw-tenant-hint"></p>
+  <div id="fw-targets">
     <section class="card fw-card">
       <h2 class="card-title">一键放行（云）</h2>
       <div class="card-body">
         <p class="fw-muted">只开一个 TCP 端口，来源四选一：当前浏览器 IP、全部、本机出口 IP、IP 段自定义。已放行时不重复加规则；选“全部”即对全网放行，请谨慎。</p>
         <div class="fw-form-grid">
+          <label class="fw-field fw-field-wide"><span>目标（整个租户）</span>
+            <select id="fw-allow-target"></select>
+          </label>
           <label class="fw-field"><span>端口</span>
             <input type="number" id="fw-allow-port" min="1" max="65535" placeholder="如 22">
           </label>
@@ -166,6 +116,56 @@
     <div id="fw-lists"></div>
   </div>
 </div>
+</div>
+{# ================= 本机防火墙（UFW） ================= #}
+<div id="fw-panel-local" hidden>
+<section class="card fw-card" id="fw-local-card">
+  <h2 class="card-title">本机防火墙（UFW）
+    <span class="badge badge-gray" id="fw-local-badge">加载中…</span>
+  </h2>
+  <div class="card-body">
+    <p class="fw-muted" id="fw-local-meta">面板所在机器的系统层防火墙。</p>
+    <div id="fw-local-error" class="fw-alert" hidden></div>
+    <div id="fw-local-body" hidden>
+      <div class="fw-local-actions">
+        <button type="button" class="btn" id="btn-local-toggle" hidden></button>
+        <button type="button" class="btn" id="btn-local-refresh">↻ 刷新本机规则</button>
+      </div>
+      <div class="fw-form-grid">
+        <label class="fw-field"><span>动作</span>
+          <select id="fw-local-action">
+            <option value="allow" selected>放行</option>
+            <option value="deny">拒绝（丢弃）</option>
+            <option value="reject">拒绝（回 RST）</option>
+            <option value="limit">限速放行</option>
+          </select>
+        </label>
+        <label class="fw-field"><span>端口</span>
+          <input type="number" id="fw-local-port" min="1" max="65535" placeholder="如 443">
+        </label>
+        <label class="fw-field"><span>协议</span>
+          <select id="fw-local-protocol">
+            <option value="tcp" selected>TCP</option>
+            <option value="udp">UDP</option>
+            <option value="any">TCP+UDP</option>
+          </select>
+        </label>
+        <label class="fw-field fw-field-wide"><span>来源 IP / CIDR（留空 = 全部）</span>
+          <datalist id="fw-instance-ips"><option value="0.0.0.0/0" label="全部来源"></option></datalist><input type="text" id="fw-local-source" list="fw-instance-ips" placeholder="如 203.0.113.0/24">
+        </label>
+        <label class="fw-field fw-field-wide"><span>备注（可选）</span>
+          <input type="text" id="fw-local-comment" maxlength="80" placeholder="如 panel-https">
+        </label>
+        <button type="button" class="btn btn-primary fw-submit" id="btn-local-add">添加本机规则</button>
+      </div>
+      <label class="fw-field fw-filter"><span>筛选规则</span><input type="text" id="fw-local-filter" placeholder="端口 / 来源 / 备注，如 443"></label>
+      <div id="fw-local-rules"></div>
+    </div>
+  </div>
+</section>
+
+</div>
+
 {% endblock %}
 
 {% block extra_scripts %}
