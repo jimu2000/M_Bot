@@ -74,10 +74,18 @@
 
 /* Firewall page (local UFW + cloud security lists): padded cards,
    labelled fields, phone stacking. No inline styles in the template. */
-.fw-head { justify-content: space-between; }
-.fw-head-controls { display: flex; align-items: end; gap: 10px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
-.fw-tabs { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-hover); flex: 0 0 auto; }
-.fw-tab { border: 0; background: transparent; color: var(--text-muted); padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+/* 页头两行：第一行账号|区域，第二行云/本机标签+刷新。
+   此前四件套挤一行 nowrap+横滚，390px 手机上把整页撑出横向滚动
+   （2026-12-30 截图）。两行后每行内部 flex 等分、min-width:0，
+   任何宽度都不溢出、不横滚。 */
+.fw-head { flex-direction: column; align-items: stretch; max-width: 100%; box-sizing: border-box; }
+.fw-head-controls { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 760px; min-width: 0; box-sizing: border-box; }
+.fw-head-row { display: flex; gap: 10px; align-items: end; width: 100%; min-width: 0; box-sizing: border-box; }
+.fw-head-row-selects .fw-field { flex: 1 1 0; min-width: 0; }
+.fw-head-row-tabs { align-items: stretch; }
+.fw-head-row-tabs .btn { flex: 0 0 auto; justify-content: center; }
+.fw-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-hover); flex: 1 1 auto; min-width: 0; box-sizing: border-box; }
+.fw-tab { flex: 1 1 0; min-width: 0; border: 0; background: transparent; color: var(--text-muted); padding: 7px 14px; border-radius: 999px; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .fw-tab.is-active { background: var(--accent); color: #fff; font-weight: 600; }
 .fw-intro { color: var(--text-muted); line-height: 1.65; margin: 0 0 14px; }
 .fw-card { margin-bottom: 14px; overflow: hidden; }
@@ -93,9 +101,7 @@
 .fw-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .fw-field > span { color: var(--text-muted); font-size: 13px; }
 .fw-field select, .fw-field input { width: 100%; min-width: 0; box-sizing: border-box; }
-.fw-head-controls .fw-field { flex: 0 0 auto; }
-.fw-head-controls .fw-field select { width: auto; min-width: 168px; max-width: 240px; }
-.fw-head-controls #region-select { min-width: 148px; }
+.fw-head-controls .fw-field select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
 .fw-inline { display: flex; gap: 10px; flex-wrap: wrap; }
 .fw-inline select { flex: 1 1 240px; min-width: 0; }
 .fw-inline .btn { flex: 0 0 auto; justify-content: center; }
@@ -122,11 +128,9 @@
 .fw-rule .btn { flex: 0 0 auto; }
 .fw-del { color: var(--danger); border: 1px solid var(--border); background: transparent; padding: 2px 10px; font-size: 12px; line-height: 1.5; }
 @media (max-width: 640px) {
-  .fw-head { flex-direction: column; align-items: stretch; }
-  .fw-head-controls { display: flex; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-  .fw-head-controls .btn { flex: 0 0 auto; justify-content: center; }
-  .fw-head-controls .fw-field select { width: auto; min-width: 168px; max-width: 240px; }
-  .fw-head-controls #region-select { min-width: 148px; }
+  .fw-head-controls { max-width: 100%; }
+  .fw-head-row { gap: 8px; }
+  .fw-head-controls .fw-field select { width: 100%; min-width: 0; max-width: 100%; }
   .fw-form-grid { grid-template-columns: 1fr 1fr; }
   .fw-field-wide, .fw-submit { grid-column: 1 / -1; }
   .fw-inline { flex-direction: column; }
