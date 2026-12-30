@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.76] - 2026-12-30
+
+- **Rust batch45 (web/deps decision core) integrated, shadow first**: 15/17 ops wired (current_user/recent_auth/actor_role/require_privileged/require_admin, regions_cache_hit, region_codes/counts, effective/validate_region, client_key, oci_status, error/sanitized/oci_error_response); the 2 unwired ops (client_cache_clear, deps_constants) stay fail-closed on Python. Semantic validation binds every op to the actual payload with whole-value checks (auth/role allow and deny directions, region/cache/status/error responses alike); missing payloads or forged results fall back to Python. Strict type equality (bool is not int); plain-JSON extra validation rejects NaN/Infinity. Rust does not execute until batch45 is explicitly added to `MBOT_RUST_EXEC_MODULES` (fail-closed); shadow differential: 53 cases, 52 compared, 0 mismatch. Also fixes test isolation: unittest processes no longer publish mbark alerts by default (no reading production credential paths; mocked tests opt in explicitly with a [test] title prefix), and the traffic guard gains mbark dual-push.
+
 ## [3.75] - 2026-12-30
 
 - **Firewall header split into two rows, fixing whole-page horizontal scrolling on phones**: v3.73/v3.74 squeezed account, region, cloud/local tabs and refresh into one nowrap row (horizontal scroll + select min-widths), which stretched the whole page wider than a 390px phone viewport and clipped content off-screen. The header is now two rows: account | region (equal-width selects) on the first, cloud/local tabs (equal split, full width) plus refresh on the second; each row flexes equally with `min-width: 0` and long option names truncate instead of overflowing. Verified with a real 390px render: `scrollWidth == 390`, no overflow. New regression test `tests/test_firewall_two_rows_v375.py`.

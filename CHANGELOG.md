@@ -7,6 +7,10 @@
 - 修 Bug / 小改动：修订号 +1（如 1.0.0 → 1.0.1）
 - 大重构 / 不兼容改动：主版本 +1
 
+## [3.76] - 2026-12-30
+
+- **Rust batch45（web/deps 判定核）整合，shadow 先行**：15/17 op 接线（current_user/recent_auth/actor_role/require_privileged/require_admin、regions_cache_hit、region_codes/counts、effective/validate_region、client_key、oci_status、error/sanitized/oci_error_response），未接线 2 op（client_cache_clear、deps_constants）fail-closed 只走 Python。语义校验全 op 绑定实际 payload 整值核对（auth/role 放行与拒绝两方向、区域/缓存/状态码/错误响应同理），payload 缺失或伪造结果一律回退 Python；严格类型等值（bool≠int）；extra 纯 JSON 校验拒绝 NaN/Infinity。生产未把 batch45 加入 `MBOT_RUST_EXEC_MODULES` 白名单前不执行 Rust（fail-closed），shadow 差分 53 例 compared 52、mismatch 0，on 须显式列名。另修测试隔离：unittest 进程默认禁发 mbark 双推（不读生产凭据绝对路径，mock 测试显式放行且标题加 [test] 前缀），流量卫士补 mbark 双推。
+
 ## [3.75] - 2026-12-30
 
 - **防火墙页头改两行，修复手机整页横向滚动**：v3.73/v3.74 把账号、区域、云/本机标签、刷新挤在一行（nowrap + 横向滚动 + 下拉最小宽度），390px 手机上整页被撑宽、左右横滚，内容被裁出屏幕。现在页头拆两行：第一行账号 | 区域（等宽下拉），第二行云防火墙 / 本机防火墙标签（等分满宽）+ 刷新；每行 flex 等分、`min-width: 0`，长选项名截断，不再横滚。390px 真渲染截图验证 `scrollWidth == 390` 无溢出。新增回归测试 `tests/test_firewall_two_rows_v375.py`。

@@ -12,6 +12,7 @@
 """
 
 import logging
+import math
 import threading
 import time
 
@@ -34,6 +35,82 @@ from web.security import sanitize_error_text
 
 logger = logging.getLogger(__name__)
 
+
+def _rust_dispatch(op, payload, python_fn, extract):
+    """batch45 纯判定双跑入口（rust_bridge.dispatch 薄封装）。
+
+    导入失败/未启用时直接走 python_fn；守卫条件在各调用点，
+    语义可能与 Rust 不同的输入形态不进这里、只走 Python。
+    会话 token、actor OCID、compartment OCID、异常原文永不进
+    payload（见 rust_bridge._WIRING batch45 段）。
+    """
+    try:
+        import rust_bridge
+    except Exception:  # noqa: BLE001 - 桥不可用回退 Python
+        return python_fn()
+    return rust_bridge.dispatch("batch45", op, payload, python_fn, extract)
+
+
+def _auth_extract(expected):
+    """P1-1 第二道核对：extract 时把 Rust 决策与闭包里的真实
+    输入（username/fresh/role 等）算出的期望决策逐项比对，
+    不一致抛错让 dispatch 回退 Python，伪造放行进不了调用方。"""
+    def _extract(result):
+        value = result["value"]
+        if value != expected:
+            raise ValueError("batch45 auth decision not bound to input")
+        return value
+    return _extract
+
+
+def _actor_extract(expected):
+    """actor_role_info 的 extract 核对：变换后须与真实
+    role/actor/failed 算出的期望逐项一致，否则回退 Python。"""
+    def _extract(result):
+        value = {"role": result["value"]["role"],
+                 "role_label": result["value"]["label"],
+                 "is_low_priv": result["value"]["low_privilege"],
+                 "actor_known": result["value"]["known"]}
+        if value != expected:
+            raise ValueError("batch45 actor role not bound to input")
+        return value
+    return _extract
+
+
+def _require_extract(info, expected):
+    """require_privileged/require_admin 的 extract 核对：放行须
+    role/label 与真实 info 一致且期望确为放行；拒绝须与期望
+    拒绝决策逐项一致。伪造 [True, super_admin] 在此被拦。"""
+    def _extract(result):
+        value = result["value"]
+        if expected[0]:
+            if value != [True, {"role": info["role"],
+                                "label": info["role_label"]}]:
+                raise ValueError(
+                    "batch45 require decision not bound to input")
+            return [True, info]
+        if value != expected:
+            raise ValueError(
+                "batch45 require decision not bound to input")
+        return value
+    return _extract
+
+
+def _is_plain_json(value, depth=0):
+    if depth > 8:
+        return False
+    if value is None or isinstance(value, (bool, int, str)):
+        return True
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, list):
+        return all(_is_plain_json(v, depth + 1) for v in value)
+    if isinstance(value, dict):
+        return all(isinstance(k, str) and _is_plain_json(v, depth + 1)
+                   for k, v in value.items())
+    return False
+
+
 # OCI exception class -> HTTP status code (per client.py's error classification): not found / upstream OCI auth failure (a panel config problem) / OCI rate limit / quota shortfall or conflict with current resource state / no capacity in the region, service temporarily unavailable / other OCI call failures. OCI 异常类 -> HTTP 状态码（按 client.py 的错误分类）：资源不存在 / 上游 OCI 认证失败（面板自身配置问题）/ OCI 限流 / 配额不足，与当前资源状态冲突 / 机房无容量，服务暂时不可用 / 其他 OCI 调用失败。
 _OCI_STATUS = {
     NotFoundError: 404,
@@ -54,9 +131,21 @@ def get_current_user(request: Request):
     """
     token = request.cookies.get(config.SESSION_COOKIE)
     username = SESSIONS.get(token) if token else None
-    if not username:
-        raise HTTPException(status_code=401, detail="未登录，请先登录")
-    return username
+
+    def _py():
+        if not username:
+            return [False, 401, "未登录，请先登录"]
+        return [True, username]
+
+    if username is None or isinstance(username, str):
+        decision = _rust_dispatch(
+            "current_user_decision", {"username": username},
+            _py, _auth_extract(_py()))
+    else:
+        decision = _py()
+    if not decision[0]:
+        raise HTTPException(status_code=decision[1], detail=decision[2])
+    return decision[1]
 
 
 def get_client_ip(request: Request):
@@ -95,11 +184,30 @@ def require_recent_auth(request: Request, max_age_seconds=600):
     """
     token = request.cookies.get(config.SESSION_COOKIE)
     username = SESSIONS.get(token) if token else None
-    if not username:
-        raise HTTPException(status_code=401, detail="未登录，请先登录")
-    if not REAUTH.is_fresh(token, max_age_seconds=max_age_seconds):
-        raise ReauthRequiredError()
-    return username
+    fresh = bool(username) and REAUTH.is_fresh(
+        token, max_age_seconds=max_age_seconds)
+
+    def _py():
+        if not username:
+            return [False, 401, "未登录，请先登录"]
+        if not fresh:
+            return [False, 403, {
+                "code": "reauth_required",
+                "detail": "敏感操作需要重新认证：请重新输入登录密码确认身份"}]
+        return [True, username]
+
+    if username is None or isinstance(username, str):
+        decision = _rust_dispatch(
+            "recent_auth_decision",
+            {"username": username, "fresh": fresh},
+            _py, _auth_extract(_py()))
+    else:
+        decision = _py()
+    if not decision[0]:
+        if decision[1] == 403:
+            raise ReauthRequiredError()
+        raise HTTPException(status_code=decision[1], detail=decision[2])
+    return decision[1]
 
 
 # ---------------- 低权 Oracle 账号识别（2026-01-06 审计新增约束） ----------------
@@ -125,25 +233,41 @@ def get_profile_actor_role(profile=None):
     表示解析不出调用方 OCID（配置缺失，按只读处理）。
     角色判定本身在 oci/iam_roles.py（IAM 组），这里只调用。
     """
+    role = None
+    actor_known = False
+    failed = False
     try:
         from oci.iam_authz import resolve_actor_ocid
         from oci.iam_roles import ROLE_LABELS, resolve_actor_role
     except Exception as exc:  # noqa: BLE001 - IAM 模块不可用时 fail closed
         logger.warning("低权识别：IAM 角色模块不可用，按只读处理：%s", exc)
-        return {"role": "readonly", "role_label": "只读用户",
-                "is_low_priv": True, "actor_known": False}
-    try:
-        name = profile or config.DEFAULT_PROFILE
-        actor_ocid = resolve_actor_ocid(name)
-        role = resolve_actor_role(actor_ocid)
-    except Exception as exc:  # noqa: BLE001 - 解析失败时 fail closed
-        logger.warning("低权识别：角色解析失败，按只读处理：%s", exc)
-        return {"role": "readonly", "role_label": "只读用户",
-                "is_low_priv": True, "actor_known": False}
-    label = ROLE_LABELS.get(role, role)
-    return {"role": role, "role_label": label,
-            "is_low_priv": role != "super_admin",
-            "actor_known": bool(actor_ocid)}
+        failed = True
+    else:
+        try:
+            name = profile or config.DEFAULT_PROFILE
+            actor_ocid = resolve_actor_ocid(name)
+            role = resolve_actor_role(actor_ocid)
+            actor_known = bool(actor_ocid)
+        except Exception as exc:  # noqa: BLE001 - 解析失败时 fail closed
+            logger.warning("低权识别：角色解析失败，按只读处理：%s", exc)
+            failed = True
+
+    def _py():
+        if failed:
+            return {"role": "readonly", "role_label": "只读用户",
+                    "is_low_priv": True, "actor_known": False}
+        return {"role": role,
+                "role_label": ROLE_LABELS.get(role, role),
+                "is_low_priv": role != "super_admin",
+                "actor_known": actor_known}
+
+    if failed or (isinstance(role, str) and 0 < len(role) <= 64):
+        return _rust_dispatch(
+            "actor_role_info",
+            {"role": role, "actor": actor_known, "failed": failed},
+            _py,
+            _actor_extract(_py()))
+    return _py()
 
 
 def is_low_priv_profile(profile=None):
@@ -161,13 +285,23 @@ def require_privileged_profile(profile=None):
     调用方在路由里传 body.profile / query profile；不传时用默认账号。
     """
     info = get_profile_actor_role(profile)
-    if info["role"] in ("readonly", "bot_api"):
-        raise HTTPException(
-            status_code=403,
-            detail="当前 Oracle 账号权限不足（角色：%s）："
-                   "该操作需要管理员权限的 Oracle 账号，"
-                   "请切换账号或请管理员授权" % info["role_label"])
-    return info
+
+    def _py():
+        if info["role"] in ("readonly", "bot_api"):
+            return [False, 403,
+                    "当前 Oracle 账号权限不足（角色：%s）："
+                    "该操作需要管理员权限的 Oracle 账号，"
+                    "请切换账号或请管理员授权" % info["role_label"]]
+        return [True, info]
+
+    decision = _rust_dispatch(
+        "require_privileged",
+        {"info": {"role": info["role"], "label": info["role_label"]}},
+        _py,
+        _require_extract(info, _py()))
+    if not decision[0]:
+        raise HTTPException(status_code=decision[1], detail=decision[2])
+    return decision[1]
 
 
 def require_admin_profile(profile=None):
@@ -179,13 +313,23 @@ def require_admin_profile(profile=None):
     不透 OCI 原始错误全文。
     """
     info = get_profile_actor_role(profile)
-    if info["role"] != "super_admin":
-        raise HTTPException(
-            status_code=403,
-            detail="当前 Oracle 账号权限不足（角色：%s）："
-                   "该敏感操作只有超级管理员账号可以执行，"
-                   "请切换账号或请管理员授权" % info["role_label"])
-    return info
+
+    def _py():
+        if info["role"] != "super_admin":
+            return [False, 403,
+                    "当前 Oracle 账号权限不足（角色：%s）："
+                    "该敏感操作只有超级管理员账号可以执行，"
+                    "请切换账号或请管理员授权" % info["role_label"]]
+        return [True, info]
+
+    decision = _rust_dispatch(
+        "require_admin",
+        {"info": {"role": info["role"], "label": info["role_label"]}},
+        _py,
+        _require_extract(info, _py()))
+    if not decision[0]:
+        raise HTTPException(status_code=decision[1], detail=decision[2])
+    return decision[1]
 
 
 # Region-subscription cache: region-subscription rarely changes, so cache it for 1 hour to avoid calling OCI once per account on every page open. 订阅区域缓存：region-subscription 很少变，缓存 1 小时，避免每次打开页面都对每个账号调一次 OCI。
@@ -203,7 +347,17 @@ def get_profile_regions():
     """
     global _profile_regions, _profile_regions_at
     now = time.time()
-    if _profile_regions and now - _profile_regions_at < _REGION_TTL:
+
+    def _hit_py():
+        return bool(_profile_regions) and \
+            now - _profile_regions_at < _REGION_TTL
+
+    hit = _rust_dispatch(
+        "regions_cache_hit",
+        {"regions": {k: list(v) for k, v in _profile_regions.items()},
+         "at": _profile_regions_at, "now": now},
+        _hit_py, lambda r: r["value"])
+    if hit:
         return {k: list(v) for k, v in _profile_regions.items()}
     regions = {}
     for name in config.PROFILES:
@@ -214,9 +368,27 @@ def get_profile_regions():
                               "--tenancy-id", cfg["compartment_id"]])
             data = result.get("data") if isinstance(result, dict) else None
             if isinstance(data, list):
-                codes = [item.get("region-name") for item in data
-                         if isinstance(item, dict)
-                         and item.get("region-name")]
+                # 只传 region-name 子集：tenancy/compartment 等
+                # OCI 返回字段不跨桥。
+                stripped = [
+                    {"region-name": item.get("region-name")}
+                    if isinstance(item, dict) else item
+                    for item in data]
+
+                def _codes_py(stripped=stripped):
+                    return [item.get("region-name") for item in stripped
+                            if isinstance(item, dict)
+                            and item.get("region-name")]
+
+                if all(not isinstance(item, dict)
+                       or item.get("region-name") is None
+                       or isinstance(item.get("region-name"), str)
+                       for item in stripped):
+                    codes = _rust_dispatch(
+                        "region_codes", {"data": stripped},
+                        _codes_py, lambda r: r["value"])
+                else:
+                    codes = _codes_py()
                 regions[name] = codes
         except Exception:  # noqa: BLE001 - 单账号失败不影响其他账号
             continue
@@ -227,15 +399,29 @@ def get_profile_regions():
 
 def get_region_counts():
     """返回 {profile: 订阅区域数}；由 get_profile_regions 派生，共享缓存。"""
-    return {name: len(codes)
-            for name, codes in get_profile_regions().items()}
+    regions = get_profile_regions()
+
+    def _py():
+        return {name: len(codes) for name, codes in regions.items()}
+
+    return _rust_dispatch(
+        "region_counts", {"regions": regions}, _py,
+        lambda r: r["value"])
 
 
 def effective_region(profile=None, region=None):
     """返回实际生效的区域：显式传了 region 就用它，否则用 profile 的主区。"""
-    if region:
-        return region
-    return config.get_profile_config(profile)["region"]
+    home = "" if region else config.get_profile_config(profile)["region"]
+
+    def _py():
+        return region or home
+
+    if (region is None or isinstance(region, str)) \
+            and isinstance(home, str):
+        return _rust_dispatch(
+            "effective_region", {"region": region, "home": home},
+            _py, lambda r: r["value"])
+    return _py()
 
 
 def get_oci_client(profile=None, region=None):
@@ -257,11 +443,36 @@ def get_oci_client(profile=None, region=None):
     """
     cfg = config.get_profile_config(profile)
     name = profile or config.DEFAULT_PROFILE
-    if region:
-        subs = get_profile_regions().get(name) or []
-        if subs and region not in subs:
-            raise ValueError(f"账号 {name} 未订阅该区域：{region}")
-    key = (name, region or cfg["region"])
+    subs = get_profile_regions().get(name) or [] if region else []
+
+    def _validate_py():
+        if region and subs and region not in subs:
+            return [False, f"账号 {name} 未订阅该区域：{region}"]
+        return [True, "ok"]
+
+    if isinstance(name, str) and (region is None
+                                  or isinstance(region, str)):
+        decision = _rust_dispatch(
+            "validate_region",
+            {"name": name, "region": region, "subs": list(subs)},
+            _validate_py, lambda r: r["value"])
+    else:
+        decision = _validate_py()
+    if not decision[0]:
+        raise ValueError(decision[1])
+
+    def _key_py():
+        return [name, region or cfg["region"]]
+
+    if isinstance(name, str) and (region is None
+                                  or isinstance(region, str)) \
+            and isinstance(cfg["region"], str):
+        key = tuple(_rust_dispatch(
+            "client_key",
+            {"name": name, "region": region, "home": cfg["region"]},
+            _key_py, lambda r: r["value"]))
+    else:
+        key = tuple(_key_py())
     with _OCI_CLIENTS_LOCK:
         client = _OCI_CLIENTS.get(key)
         if client is None:
@@ -296,12 +507,25 @@ def resolve_profile(profile=None, region=None):
     return cli, config.get_profile_config(profile)["compartment_id"]
 
 
+def _exc_kind_chain(exc):
+    """异常类名+MRO 类名（不含异常原文，供 batch45 判定）。"""
+    cls = type(exc)
+    return cls.__name__, [c.__name__ for c in cls.__mro__]
+
+
 def oci_status(exc):
     """按 OCI 异常类型返回 HTTP 状态码（未分类的 OCIError 返回 502）。"""
-    for exc_class, status in _OCI_STATUS.items():
-        if isinstance(exc, exc_class):
-            return status
-    return 502
+
+    def _py():
+        for exc_class, status in _OCI_STATUS.items():
+            if isinstance(exc, exc_class):
+                return status
+        return 502
+
+    kind, chain = _exc_kind_chain(exc)
+    return _rust_dispatch(
+        "oci_status", {"kind": kind, "chain": chain},
+        _py, lambda r: r["value"])
 
 
 def error_response(message, status_code=400, extra=None):
@@ -315,10 +539,29 @@ def error_response(message, status_code=400, extra=None):
     这样各 routes 的 error_response(str(exc)) 不再需要逐处改写；
     完整原文调用方自行记日志。
     """
-    content = {"ok": False, "error": sanitize_error_text(message)}
-    if extra:
-        content.update(extra)
-    return JSONResponse(status_code=status_code, content=content)
+    sanitized = sanitize_error_text(message)
+
+    def _py():
+        content = {"ok": False, "error": sanitized}
+        if extra:
+            content.update(extra)
+        return {"status": status_code, "content": content}
+
+    # 原文 message 不跨桥，只传已脱敏文本；extra 须纯 JSON 且
+    # status 为正常 HTTP 码，否则只走 Python（规格 status 假值
+    # 按 400 与现行行为不同，守卫排除）。
+    if type(status_code) is int and 100 <= status_code <= 599 \
+            and (extra is None or (isinstance(extra, dict)
+                                   and _is_plain_json(extra))):
+        decision = _rust_dispatch(
+            "error_response",
+            {"message": sanitized, "status": status_code,
+             "extra": extra, "sanitized": sanitized},
+            _py, lambda r: r["value"])
+    else:
+        decision = _py()
+    return JSONResponse(status_code=decision["status"],
+                        content=decision["content"])
 
 
 def sanitized_error_response(exc, status_code=400, fallback="操作失败"):
@@ -329,8 +572,29 @@ def sanitized_error_response(exc, status_code=400, fallback="操作失败"):
     可能带路径的分支里用它代替 error_response(str(exc))。
     """
     logger.warning("操作失败（%s）：%s", type(exc).__name__, exc)
-    return error_response(fallback, status_code=status_code,
-                          extra={"code": "operation_failed"})
+
+    # fallback 先脱敏（旧行为经 error_response 的 sanitize），
+    # 未脱敏文本不跨桥也不对外。
+    safe_fallback = None if fallback is None else \
+        sanitize_error_text(fallback) \
+        if isinstance(fallback, str) else fallback
+
+    def _py():
+        text = "操作失败" if safe_fallback is None else safe_fallback
+        return {"status": status_code,
+                "content": {"ok": False, "error": text,
+                            "code": "operation_failed"}}
+
+    if type(status_code) is int and 100 <= status_code <= 599 \
+            and (fallback is None or isinstance(fallback, str)):
+        decision = _rust_dispatch(
+            "sanitized_error_response",
+            {"status": status_code, "fallback": safe_fallback},
+            _py, lambda r: r["value"])
+    else:
+        decision = _py()
+    return JSONResponse(status_code=decision["status"],
+                        content=decision["content"])
 
 
 # OCI 异常类 -> 对外分类错误文案（不含任何异常原文：原文可能带
@@ -352,12 +616,23 @@ def oci_error_response(exc):
     错误分类映射。旧行为 error_response(str(exc)) 会把 OCI 返回的
     原文（含 OCID、compartment、请求细节）直接暴露给前端。
     """
-    status, code, message = _OCI_PUBLIC_ERROR.get(
-        type(exc), (502, "oci_error", "OCI 调用失败"))
-    for exc_class, (s, c, m) in _OCI_PUBLIC_ERROR.items():
-        if isinstance(exc, exc_class):
-            status, code, message = s, c, m
-            break
     logger.warning("OCI 调用失败（%s）：%s", type(exc).__name__, exc)
-    return error_response(message, status_code=status,
-                          extra={"code": code})
+
+    def _py():
+        status, code, message = _OCI_PUBLIC_ERROR.get(
+            type(exc), (502, "oci_error", "OCI 调用失败"))
+        for exc_class, (s, c, m) in _OCI_PUBLIC_ERROR.items():
+            if isinstance(exc, exc_class):
+                status, code, message = s, c, m
+                break
+        return {"status": status,
+                "content": {"ok": False,
+                            "error": sanitize_error_text(message),
+                            "code": code}}
+
+    kind, chain = _exc_kind_chain(exc)
+    decision = _rust_dispatch(
+        "oci_error_response", {"kind": kind, "chain": chain},
+        _py, lambda r: r["value"])
+    return JSONResponse(status_code=decision["status"],
+                        content=decision["content"])

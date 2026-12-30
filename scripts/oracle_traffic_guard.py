@@ -37,6 +37,10 @@ import shutil
 import socket
 import string
 import subprocess
+import hashlib
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime
 
 # ==================== ★★★ 流量阈值配置（都在这里，改数字就能用）★★★ ====================
@@ -389,8 +393,76 @@ def get_ip_and_geo() -> tuple:
     return ip_info, geo_result
 
 
+
+def send_mbark_notification(title: str, body: str) -> bool:
+    """mbark 双推：publish 到 topic muse-alerts（老大 Muse 收到）。
+
+    凭据 env MBARK_SERVER/MBARK_PUB_TOKEN 优先，否则读
+    MBARK_ALERTS_FILE（默认 /root/.mbark_alerts，600）。
+    未配齐静默返回 False。测试隔离：unittest 进程默认禁发
+    （不读生产凭据绝对路径），显式 MBOT_ALLOW_ALERT_PUSH=1
+    才放行且标题加 [test] 前缀；MBOT_DISABLE_MBARK=1 整体跳过。
+    Idempotency-Key = 主机+标题+正文哈希，防重试扇出。
+    """
+    if os.environ.get("MBOT_DISABLE_MBARK") == "1":
+        return False
+    if "unittest" in sys.modules \
+            and os.environ.get("MBOT_ALLOW_ALERT_PUSH") != "1":
+        return False
+    values = {}
+    path = os.environ.get("MBARK_ALERTS_FILE") or "/root/.mbark_alerts"
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, val = line.partition("=")
+                values[key.strip()] = val.strip().strip("\"'")
+    except OSError:
+        pass
+    server = (os.environ.get("MBARK_SERVER")
+              or values.get("MBARK_SERVER") or "").strip().rstrip("/")
+    token = (os.environ.get("MBARK_PUB_TOKEN")
+             or values.get("MBARK_PUB_TOKEN") or "").strip()
+    if not server or not token:
+        return False
+    parsed = urllib.parse.urlparse(server)
+    if not ((parsed.scheme == "https" and parsed.netloc)
+            or (parsed.scheme == "http" and parsed.hostname in
+                ("127.0.0.1", "localhost", "::1"))):
+        return False
+    host = socket.gethostname()
+    idem = hashlib.sha256(
+        f"{host}|{title}|{body}".encode()).hexdigest()
+    if "unittest" in sys.modules and not title.startswith("[test]"):
+        title = "[test] " + title
+    payload = json.dumps({
+        "title": title, "body": body,
+        "msg": f"{title}\n\n{body}" if body else title,
+        "group": "VPS 流量卫士", "source": "oracle_traffic_guard",
+        "host": host,
+    }, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        f"{server}/topic/muse-alerts/publish", data=payload,
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {token}",
+                 "Idempotency-Key": idem},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            resp.read()
+            return resp.status == 200
+    except Exception:  # noqa: BLE001 - 双推失败不影响 Bark 主通道
+        return False
+
+
 def send_bark_notification(title: str, body: str, sound: str = "alarm"):
     """Bark 加密推送：AES-256-CBC + 每次随机 IV，App 端自动解密显示"""
+    try:
+        send_mbark_notification(title, body)
+    except Exception:  # noqa: BLE001 - 双推绝不影响 Bark 主通道
+        pass
     server, device_key, enc_key = load_bark_settings()
     if not device_key or device_key in ("xxxxxxxxx", "xxxxxxxx"):
         log_msg("Bark Key 未配置，跳过推送")

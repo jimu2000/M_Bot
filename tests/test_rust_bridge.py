@@ -410,6 +410,21 @@ class RustBridgeP15Test(RustBridgeTest):
             ("batch42", "ip_blocked"),
             ("batch42", "resolve_validated"),
             ("batch42", "sanitize_error_text"),
+            ("batch45", "actor_role_info"),
+            ("batch45", "client_key"),
+            ("batch45", "current_user_decision"),
+            ("batch45", "effective_region"),
+            ("batch45", "error_response"),
+            ("batch45", "oci_error_response"),
+            ("batch45", "oci_status"),
+            ("batch45", "recent_auth_decision"),
+            ("batch45", "region_counts"),
+            ("batch45", "region_codes"),
+            ("batch45", "regions_cache_hit"),
+            ("batch45", "require_admin"),
+            ("batch45", "require_privileged"),
+            ("batch45", "sanitized_error_response"),
+            ("batch45", "validate_region"),
             ("batch46", "effective_default_profile"),
             ("batch46", "profile_display_name"),
             ("batch46", "profile_needs_suffix"),
@@ -504,6 +519,150 @@ class RustBridgeP15Test(RustBridgeTest):
             "batch42", "csrf_token", {"session": "s"},
             lambda: "py", lambda r: "rust")
         self.assertEqual(got, "py")
+        self.assertEqual(rust_bridge.on_stats()["served"], before)
+
+    def test_batch45_deps_validation(self):
+        # batch45 web/deps: 裸信封归一 + 语义校验, 伪造放行拒
+        env = rust_bridge._envelope_result
+        self.assertEqual(
+            env({"ok": True, "result": [True, "admin"]},
+                "batch45", "current_user_decision", b""),
+            {"ok": True, "value": [True, "admin"]})
+        v = rust_bridge._validate
+        # P1-1: auth/role 判定绑定实际 payload, 只看 result 自报
+        # role/username 不放行; 无 payload 一律不通过。
+        self.assertTrue(v("batch45", "current_user_decision",
+                          {"ok": True, "value": [True, "admin"]},
+                          {"username": "admin"}))
+        self.assertTrue(v("batch45", "current_user_decision",
+                          {"ok": True,
+                           "value": [False, 401, "未登录，请先登录"]},
+                          {"username": None}))
+        self.assertFalse(v("batch45", "current_user_decision",
+                           {"ok": True, "value": [True, ""]},
+                           {"username": ""}))
+        self.assertFalse(v("batch45", "current_user_decision",
+                           {"ok": True, "value": [True, "admin"]}))
+        # 负例1 未登录: payload 无用户, 伪造放行拒
+        self.assertFalse(v("batch45", "current_user_decision",
+                           {"ok": True, "value": [True, "admin"]},
+                           {"username": None}))
+        self.assertFalse(v("batch45", "recent_auth_decision",
+                           {"ok": True, "value": [True, "admin"]},
+                           {"username": None, "fresh": True}))
+        # 负例2 reauth: 已登录但未重新认证, 伪造放行拒
+        self.assertFalse(v("batch45", "recent_auth_decision",
+                           {"ok": True, "value": [True, "admin"]},
+                           {"username": "admin", "fresh": False}))
+        self.assertTrue(v("batch45", "recent_auth_decision",
+                          {"ok": True, "value": [True, "admin"]},
+                          {"username": "admin", "fresh": True}))
+        # username 不一致 (冒名) 拒; 该放行时伪造拒绝也拒
+        self.assertFalse(v("batch45", "current_user_decision",
+                           {"ok": True, "value": [True, "root"]},
+                           {"username": "admin"}))
+        self.assertFalse(v("batch45", "current_user_decision",
+                           {"ok": True,
+                            "value": [False, 401, "未登录，请先登录"]},
+                           {"username": "admin"}))
+        # 负例3 伪造 [True, super_admin]: payload 实为 readonly
+        forged_admin = {"ok": True, "value": [True, {
+            "role": "super_admin", "label": "超级管理员"}]}
+        self.assertFalse(v(
+            "batch45", "require_admin", forged_admin,
+            {"info": {"role": "readonly", "label": "只读用户"}}))
+        self.assertFalse(v(
+            "batch45", "require_privileged", forged_admin,
+            {"info": {"role": "readonly", "label": "只读用户"}}))
+        self.assertFalse(v(
+            "batch45", "require_privileged", forged_admin,
+            {"info": {"role": "bot_api", "label": "Bot API 用户"}}))
+        self.assertFalse(v("batch45", "require_admin",
+                           {"ok": True, "value": [True, {
+                               "role": "readonly",
+                               "label": "只读用户"}]},
+                           {"info": {"role": "readonly",
+                                     "label": "只读用户"}}))
+        self.assertTrue(v("batch45", "require_admin", forged_admin,
+                          {"info": {"role": "super_admin",
+                                    "label": "超级管理员"}}))
+        # 负例4 readonly: actor 伪造 super_admin / 低权标记翻转拒
+        self.assertFalse(v("batch45", "actor_role_info",
+                           {"ok": True, "value": {
+                               "role": "super_admin",
+                               "label": "超级管理员",
+                               "low_privilege": False, "known": True}},
+                           {"role": "readonly", "actor": True,
+                            "failed": False}))
+        self.assertFalse(v("batch45", "actor_role_info",
+                           {"ok": True, "value": {
+                               "role": "super_admin",
+                               "label": "超级管理员",
+                               "low_privilege": True, "known": True}},
+                           {"role": "super_admin", "actor": True,
+                            "failed": False}))
+        self.assertTrue(v("batch45", "actor_role_info",
+                          {"ok": True, "value": {
+                              "role": "readonly", "label": "只读用户",
+                              "low_privilege": True, "known": False}},
+                          {"role": None, "actor": False,
+                           "failed": True}))
+        self.assertFalse(v("batch45", "oci_status",
+                           {"ok": True, "value": 200},
+                           {"kind": "RateLimitError",
+                            "chain": ["RateLimitError", "OCIError"]}))
+        self.assertTrue(v("batch45", "oci_status",
+                          {"ok": True, "value": 429},
+                          {"kind": "RateLimitError",
+                           "chain": ["RateLimitError", "OCIError"]}))
+        # P2-1..P2-5 (老二复审): 其余 op 绑 payload + 严格类型
+        self.assertFalse(v("batch45", "regions_cache_hit",
+                           {"ok": True, "value": True},
+                           {"regions": {}, "at": 0, "now": 10}))
+        self.assertTrue(v("batch45", "regions_cache_hit",
+                          {"ok": True, "value": True},
+                          {"regions": {"a": ["x"]}, "at": 0,
+                           "now": 10}))
+        self.assertFalse(v("batch45", "validate_region",
+                           {"ok": True, "value": [True, "ok"]},
+                           {"name": "a", "region": "ap-tokyo-1",
+                            "subs": ["us-sanjose-1"]}))
+        self.assertFalse(v("batch45", "effective_region",
+                           {"ok": True, "value": "ap-tokyo-1"},
+                           {"region": None, "home": "us-sanjose-1"}))
+        self.assertFalse(v("batch45", "client_key",
+                           {"ok": True, "value": ["a", "ap-tokyo-1"]},
+                           {"name": "a", "region": None,
+                            "home": "us-sanjose-1"}))
+        self.assertFalse(v("batch45", "error_response",
+                           {"ok": True, "value": {
+                               "status": 200,
+                               "content": {"ok": True,
+                                           "error": "x"}}},
+                           {"message": "x", "status": 400,
+                            "extra": None, "sanitized": "x"}))
+        self.assertFalse(v("batch45", "current_user_decision",
+                           {"ok": True, "value": [1, "admin"]},
+                           {"username": "admin"}))
+        self.assertFalse(v("batch45", "actor_role_info",
+                           {"ok": True, "value": {
+                               "role": "readonly", "label": "只读用户",
+                               "low_privilege": 1, "known": 0}},
+                           {"role": "readonly", "actor": False,
+                            "failed": False}))
+        self.assertFalse(v("batch45", "oci_error_response",
+                           {"ok": True, "value": {
+                               "status": 502,
+                               "content": {"ok": False, "error": "x",
+                                           "code": "made_up"}}}))
+        # 未接线 op 在 on 态也不执行 Rust
+        os.environ["MBOT_RUST_EXEC"] = "on"
+        os.environ["MBOT_RUST_EXEC_MODULES"] = "batch45"
+        before = rust_bridge.on_stats()["served"]
+        for op in ("client_cache_clear", "deps_constants"):
+            got = rust_bridge.dispatch(
+                "batch45", op, {"x": 1}, lambda: "py", lambda r: "rust")
+            self.assertEqual(got, "py")
         self.assertEqual(rust_bridge.on_stats()["served"], before)
 
     def test_batch345_result_validation(self):
