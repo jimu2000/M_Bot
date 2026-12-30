@@ -44,6 +44,8 @@ from oci.firewall import (
     delete_rule,
     describe_rule,
     list_firewall_for_instance,
+    list_firewall_for_tenant,
+    preview_allow_target,
     normalize_rule,
     preview_allow,
     resolve_allow_source,
@@ -182,6 +184,22 @@ def firewall_list(instance_id: str,
     return {"ok": True, "profile": profile, "region": cli.region, **data}
 
 
+@router.get("/api/firewall/tenant")
+def firewall_tenant(profile: str = Query(default=None),
+                    region: str = Query(default=None),
+                    user: str = Depends(get_current_user)):
+    """整个租户全部安全列表 / NSG 及入方向规则（只读，不用选实例）。"""
+    try:
+        cli, compartment_id = resolve_profile(profile, region)
+        data = list_firewall_for_tenant(
+            cli, compartment_id=compartment_id)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    except Exception as exc:  # noqa: BLE001
+        return oci_error_response(exc)
+    return {"ok": True, "profile": profile, "region": cli.region, **data}
+
+
 @router.post("/api/firewall/rules")
 def firewall_add_rule(body: AddRuleBody,
                       user: str = Depends(get_current_user)):
@@ -288,8 +306,12 @@ def firewall_allow(request: Request, body: AllowBody,
     all 时预览里带醒目的全网放行警告。已放行时确认后也不再写规则。
     """
     instance_id = (body.instance_id or "").strip()
-    if not instance_id:
-        return error_response("缺少 instance_id。", status_code=400)
+    # 租户模式：不选实例、直接给 target_type/target_id 也可一键放行。
+    if not instance_id and not ((body.target_type or "").strip()
+                                and (body.target_id or "").strip()):
+        return error_response(
+            "缺少 instance_id（或租户模式的 target_type/target_id）。",
+            status_code=400)
     if body.port is None:
         return error_response("缺少 port（要放行的端口）。",
                               status_code=400)
@@ -323,10 +345,15 @@ def firewall_allow(request: Request, body: AllowBody,
                                               body.region)
         # 预览与执行共用 preview_allow（只读）：定目标、建确切规则、
         # 判是否已放行；预览里展示的规则就是确认后要加的那条。
-        preview = preview_allow(
-            cli, instance_id=instance_id, port=body.port, source=source,
-            target_type=target_type, target_id=target_id,
-            compartment_id=compartment_id)
+        if instance_id:
+            preview = preview_allow(
+                cli, instance_id=instance_id, port=body.port,
+                source=source, target_type=target_type,
+                target_id=target_id, compartment_id=compartment_id)
+        else:
+            preview = preview_allow_target(
+                cli, target_type=target_type, target_id=target_id,
+                port=body.port, source=source)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     except Exception as exc:  # noqa: BLE001 - OCI 错误统一转响应
@@ -361,7 +388,7 @@ def firewall_allow(request: Request, body: AllowBody,
                 "resolved_source": source,
                 "shared_warning": SHARED_GROUP_WARNING}
     try:
-        result = allow_port(cli, instance_id=instance_id, port=body.port,
+        result = allow_port(cli, instance_id=instance_id or None, port=body.port,
                             source=source, target_type=kind,
                             target_id=target_id,
                             compartment_id=compartment_id)

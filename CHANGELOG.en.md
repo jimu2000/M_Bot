@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.73] - 2026-12-30
+
+- **Firewall page rearranged: one-row tabs + cloud firewall auto-lists the whole tenancy**: header is now one row "Account | Region | Cloud firewall | Local firewall" (cloud first, local second; horizontally scrollable on phones), tabs switch layers instead of stacking. Cloud firewall automatically lists every security list (all VCNs) and NSG in the tenancy for the selected account+region, no instance selection needed; new read-only `GET /api/firewall/tenant`, one-click allow now targets a chosen security list/NSG directly. Instance list remains only as source-IP suggestions. New regression test `tests/test_firewall_tenant_v373.py`.
+
 ## [3.72] - 2026-12-30
 
 - **Local UFW rules grouped, collapsed and compact**: local rules used to render as one flat list of 100+ entries (mostly Fail2Ban bans and SSH-whitelist CIDRs), each with a big red delete button. The backend now classifies every rule by comment/action (`classify_rule` in `web/local_ufw.py`; the API returns `category` plus per-group counts): Allow, Manual, SSH Whitelist and Fail2Ban Bans, each group header showing its count. Allow/Manual start expanded; the large SSH Whitelist/Fail2Ban groups start collapsed and expand on tap, with a per-group summary in the header line. Filtering auto-expands groups with hits and shows hit/total counts; clearing restores the default fold state. Rules render as one compact line (badge + target ← source + truncated comment, full comment on hover) with a small delete button instead of a full-width red one. New regression tests in `tests/test_local_ufw_groups_v372.py`.

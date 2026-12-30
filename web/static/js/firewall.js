@@ -72,18 +72,20 @@
       html += renderTarget("NSG", nsg);
     });
     if (!targets.length) {
-      html += "<div class=\"card fw-card\"><div class=\"card-body\"><p class=\"fw-muted\">该实例所在子网未关联安全列表或 NSG，请人工检查。</p></div></div>";
+      html += "<div class=\"card fw-card\"><div class=\"card-body\"><p class=\"fw-muted\">整个租户暂无安全列表或 NSG（无 VCN 时先创建实例/网络）。</p></div></div>";
     }
     wrap.innerHTML = html;
     // Add-rule target dropdown follows the listed targets. 添加规则的目标下拉跟随已列出的目标。
-    var targetSelect = document.getElementById("fw-add-target");
-    targetSelect.innerHTML = targets.map(function (t) {
+    var options = targets.map(function (t) {
       return "<option value=\"" + esc(t.type + "|" + t.id) + "\">" +
         esc((t.type === "security_list" ? "安全列表" : "NSG") + "：" + t.name) + "</option>";
     }).join("");
-    var hint = document.getElementById("fw-subnet-hint");
-    hint.textContent = firewallData.subnet_id ?
-      ("子网：" + firewallData.subnet_id) : "";
+    document.getElementById("fw-add-target").innerHTML = options;
+    document.getElementById("fw-allow-target").innerHTML = options;
+    var hint = document.getElementById("fw-tenant-hint");
+    hint.textContent = "整个租户：" + (firewallData.vcns || 0) + " 个 VCN · " +
+      (firewallData.security_lists || []).length + " 个安全列表 · " +
+      (firewallData.nsgs || []).length + " 个 NSG";
   }
 
   function renderTarget(kindLabel, target) {
@@ -109,19 +111,11 @@
   }
 
   function loadInstances() {
-    var select = document.getElementById("fw-instance-select");
     var params = "?profile=" + encodeURIComponent(currentProfile) +
       (currentRegion ? "&region=" + encodeURIComponent(currentRegion) : "") +
       "&state=running";
     return MBot.api("/api/instances" + params).then(function (data) {
       instances = data.instances || data.items || [];
-      var options = "<option value=\"\">— 先选择实例 —</option>";
-      instances.forEach(function (inst) {
-        options += "<option value=\"" + esc(inst.id) + "\">" +
-          esc((inst["display-name"] || inst.id) +
-            (inst["public-ip"] ? "（" + inst["public-ip"] + "）" : "")) + "</option>";
-      });
-      select.innerHTML = options;
       var ipList = document.getElementById("fw-instance-ips");
       if (ipList) {
         ipList.innerHTML = '<option value="0.0.0.0/0" label="全部来源"></option>';
@@ -133,23 +127,16 @@
           ipList.appendChild(o);
         });
       }
-      if (currentInstanceId) select.value = currentInstanceId;
     });
   }
 
   function loadFirewall() {
-    if (!currentInstanceId) {
-      MBot.toast("请先选择实例", "error");
-      return Promise.resolve();
-    }
     var params = "?profile=" + encodeURIComponent(currentProfile) +
       (currentRegion ? "&region=" + encodeURIComponent(currentRegion) : "");
     document.getElementById("fw-loading").hidden = false;
-    document.getElementById("fw-targets").hidden = true;
-    return MBot.api("/api/firewall/instances/" + encodeURIComponent(currentInstanceId) + params)
+    return MBot.api("/api/firewall/tenant" + params)
       .then(function (data) {
         firewallData = data;
-        // Tag each target with its type for the delete buttons. 给每个目标打上类型，供删除按钮用。
         (firewallData.security_lists || []).forEach(function (t) { t._type = "security_list"; });
         (firewallData.nsgs || []).forEach(function (t) { t._type = "nsg"; });
         var warning = document.getElementById("fw-shared-warning");
@@ -157,19 +144,17 @@
           warning.querySelector("span").textContent = data.shared_warning;
         }
         document.getElementById("fw-loading").hidden = true;
-        document.getElementById("fw-targets").hidden = false;
+        showBody();
         renderLists();
       })
       .catch(function (err) {
-        showError("加载防火墙失败：" + (err && err.message ? err.message : err));
+        showError("加载云防火墙失败：" + (err && err.message ? err.message : err));
       });
   }
 
   function loadAll(refresh) {
-    showBody();
-    return loadInstances().catch(function (err) {
-      showError("加载实例失败：" + (err && err.message ? err.message : err));
-    });
+    loadInstances().catch(function () { /* IP 提示下拉失败不阻塞云防火墙 */ });
+    return loadFirewall();
   }
 
   function readInt(id) {
@@ -262,7 +247,8 @@
   }
 
   function onAllowPort() {
-    if (!currentInstanceId) { MBot.toast("请先选择实例", "error"); return; }
+    var targetValue = document.getElementById("fw-allow-target").value;
+    if (!targetValue) { MBot.toast("整个租户暂无安全列表或 NSG", "error"); return; }
     var port = readInt("fw-allow-port");
     if (port == null || isNaN(port)) { MBot.toast("请填写要放行的端口", "error"); return; }
     var kind = document.getElementById("fw-allow-source-kind").value;
@@ -271,8 +257,10 @@
       source = document.getElementById("fw-allow-source").value.trim();
       if (!source) { MBot.toast("IP 段自定义时请填写来源 CIDR", "error"); return; }
     }
+    var tparts = targetValue.split("|");
     var body = {
-      instance_id: currentInstanceId,
+      target_type: tparts[0],
+      target_id: tparts.slice(1).join("|"),
       port: port,
       source_kind: kind,
       source: source,
@@ -455,28 +443,29 @@
       MBot.setProfile(currentProfile);
       MBot.setRegion(null);
       currentRegion = MBot.fillRegionSelect(regionSelect, currentProfile);
-      currentInstanceId = "";
       firewallData = null;
-      document.getElementById("fw-targets").hidden = true;
       loadAll(true);
     });
     regionSelect.addEventListener("change", function (e) {
       currentRegion = e.target.value;
       MBot.setRegion(currentRegion);
-      currentInstanceId = "";
       firewallData = null;
-      document.getElementById("fw-targets").hidden = true;
       loadAll(true);
     });
     document.getElementById("btn-refresh-firewall").addEventListener("click", function () {
       loadLocal();
       loadAll(true);
-      if (currentInstanceId) loadFirewall();
     });
-    document.getElementById("fw-instance-select").addEventListener("change", function (e) {
-      currentInstanceId = e.target.value;
-    });
-    document.getElementById("btn-load-firewall").addEventListener("click", loadFirewall);
+    function switchTab(cloud) {
+      document.getElementById("fw-panel-cloud").hidden = !cloud;
+      document.getElementById("fw-panel-local").hidden = cloud;
+      document.getElementById("fw-tab-cloud").classList.toggle("is-active", cloud);
+      document.getElementById("fw-tab-local").classList.toggle("is-active", !cloud);
+      document.getElementById("fw-tab-cloud").setAttribute("aria-selected", cloud ? "true" : "false");
+      document.getElementById("fw-tab-local").setAttribute("aria-selected", cloud ? "false" : "true");
+    }
+    document.getElementById("fw-tab-cloud").addEventListener("click", function () { switchTab(true); });
+    document.getElementById("fw-tab-local").addEventListener("click", function () { switchTab(false); });
     document.getElementById("fw-add-protocol").addEventListener("change", function (e) {
       var protocol = e.target.value;
       document.getElementById("fw-add-ports-wrap").hidden =
