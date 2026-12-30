@@ -93,7 +93,9 @@
 .fw-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .fw-field > span { color: var(--text-muted); font-size: 13px; }
 .fw-field select, .fw-field input { width: 100%; min-width: 0; box-sizing: border-box; }
-.fw-head-controls .fw-field select { width: auto; max-width: 220px; }
+.fw-head-controls .fw-field { flex: 0 0 auto; }
+.fw-head-controls .fw-field select { width: auto; min-width: 168px; max-width: 240px; }
+.fw-head-controls #region-select { min-width: 148px; }
 .fw-inline { display: flex; gap: 10px; flex-wrap: wrap; }
 .fw-inline select { flex: 1 1 240px; min-width: 0; }
 .fw-inline .btn { flex: 0 0 auto; justify-content: center; }
@@ -123,7 +125,8 @@
   .fw-head { flex-direction: column; align-items: stretch; }
   .fw-head-controls { display: flex; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .fw-head-controls .btn { flex: 0 0 auto; justify-content: center; }
-  .fw-head-controls .fw-field select { width: 100%; max-width: none; }
+  .fw-head-controls .fw-field select { width: auto; min-width: 168px; max-width: 240px; }
+  .fw-head-controls #region-select { min-width: 148px; }
   .fw-form-grid { grid-template-columns: 1fr 1fr; }
   .fw-field-wide, .fw-submit { grid-column: 1 / -1; }
   .fw-inline { flex-direction: column; }
