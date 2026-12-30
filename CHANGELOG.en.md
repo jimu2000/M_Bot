@@ -7,6 +7,10 @@ Versioning: semantic versioning (major.minor.patch).
 - Bug fix / small change: patch +1 (e.g. 1.0.0 → 1.0.1)
 - Major refactor / breaking change: major +1
 
+## [3.74] - 2026-12-30
+
+- **Cloud firewall `--vcn-id` allowlist fix + wider account/region selects**: v3.73 tenancy listing passes `--vcn-id` per VCN, but the OCI CLI argument allowlist (`oci/client.py`, anti option-injection) did not include it, so the real panel failed with "disallowed OCI CLI argument: '--vcn-id'" (unit tests used a FakeCli that skips the allowlist). `--vcn-id` is now a value flag, Rust batch38 (pure spec + main.rs) synced, and a repo-wide audit found no other missing OCI flags. Header account/region selects were squeezed to one character on phones; they now have min-widths (168px/148px) with horizontal scrolling. New regression test `tests/test_firewall_vcn_id_v374.py`.
+
 ## [3.73] - 2026-12-30
 
 - **Firewall page rearranged: one-row tabs + cloud firewall auto-lists the whole tenancy**: header is now one row "Account | Region | Cloud firewall | Local firewall" (cloud first, local second; horizontally scrollable on phones), tabs switch layers instead of stacking. Cloud firewall automatically lists every security list (all VCNs) and NSG in the tenancy for the selected account+region, no instance selection needed; new read-only `GET /api/firewall/tenant`, one-click allow now targets a chosen security list/NSG directly. Instance list remains only as source-IP suggestions. New regression test `tests/test_firewall_tenant_v373.py`.

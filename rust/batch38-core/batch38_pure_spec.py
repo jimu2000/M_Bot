@@ -10,7 +10,7 @@ VALUE_ARGS = frozenset("""
 --user-id --shape-config --wait-for-state --generate-param-json-input
 --osp-home-region --group-id --vpus-per-gb --security-rules --tenancy-id
 --namespace-name --key-file --query --display-name --max-wait-seconds
---egress-security-rules --vnic-id --subnet-id --sender-id --instance-id
+--egress-security-rules --vcn-id --vnic-id --subnet-id --sender-id --instance-id
 --endpoint --ip-address --content-type --time-invoice-start
 --ssh-public-key-file --boot-volume-attachment-id --time-usage-ended --host
 --type --nsg-id --statements --wait-interval-seconds --region --private-ip-id

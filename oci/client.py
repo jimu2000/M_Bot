@@ -126,7 +126,7 @@ _CLI_VALUE_FLAGS = frozenset({
     "--tenant-id", "--tenancy-id", "--time-invoice-end",
     "--time-invoice-start", "--time-usage-ended",
     "--time-usage-started", "--type", "--user-data-file", "--user-id",
-    "--version-date", "--vnic-id", "--volume-attachment-id",
+    "--version-date", "--vcn-id", "--vnic-id", "--volume-attachment-id",
     "--vpus-per-gb",
     "--wait-for-state", "--wait-interval-seconds",
 })
