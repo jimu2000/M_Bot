@@ -214,6 +214,71 @@ route 决策抽象（207 op）多数无单一纯调用点，预期大半保持
 fail-closed，constants/body_defaults（64 op）无判定消费点、
 不接。
 
+## Batch D2（web/deps）已接线（wired=True，15/17，staging 未部署）
+
+batch45 web/deps 17 op 中 15 接线；裸信封归一同 Batch D
+（`_LEGACY_BATCH_MODULES` 加 batch45）。IO/时钟/env/store 读取
+（session/reauth store、IAM actor 解析、config 读、时钟、OCI
+调用）在 dispatch 前由 Python 完成；副作用（抛错/日志/
+JSONResponse/客户端缓存变更）在 dispatch 后由 Python 恰执行
+一次。密钥不跨桥：session token、actor OCID（只传 known
+布尔）、compartment OCID、异常原文均不进 payload。
+
+| op | Python 调用点 | 消费字段 | 守卫 |
+|---|---|---|---|
+| current_user_decision | web.deps.get_current_user | [allow,username]/[False,401,文案] | username 非 str/None 只走 Python；抛错 Python |
+| recent_auth_decision | web.deps.require_recent_auth | allow/401/403 决策 | 同上；fresh 由 Python 读 store |
+| actor_role_info | web.deps.get_profile_actor_role | role/label/low/known（extract 映射实际键名） | role 非 str 只走 Python；actor OCID 不跨界、日志 Python |
+| require_privileged | web.deps.require_privileged_profile | allow/403 决策 | 只传 {role,label}；抛错 Python |
+| require_admin | web.deps.require_admin_profile | allow/403 决策 | 同上 |
+| regions_cache_hit | web.deps.get_profile_regions | hit bool | 时钟 Python 读入；OCI 拉取/缓存写 Python |
+| region_codes | web.deps.get_profile_regions | 区域代码列表 | 只传 {region-name} 子集；非 str 代码只走 Python |
+| region_counts | web.deps.get_region_counts | {profile:count} | — |
+| effective_region | web.deps.effective_region | 生效区域 | config 读 Python；非 str 只走 Python |
+| validate_region | web.deps.get_oci_client | ok/未订阅错误 | 抛错 Python |
+| client_key | web.deps.get_oci_client | [name,region] | 缓存变更 Python |
+| oci_status | web.deps.oci_status | HTTP 状态枚举 | 只传类名+MRO 名，异常原文不跨界 |
+| error_response | web.deps.error_response | {status,content} | 只传脱敏文本（原文不跨界）；status 非 100–599、extra 非纯 JSON 只走 Python |
+| sanitized_error_response | web.deps.sanitized_error_response | {status,content} | fallback 先脱敏；日志 Python |
+| oci_error_response | web.deps.oci_error_response | {status,content} | 只传类名+MRO 名；日志 Python |
+
+未接 2：client_cache_clear（快照 kept 列表无法无竞态地应用到
+活 OCIClient 缓存）、deps_constants（无消费调用点），保持
+wired=False fail-closed。
+
+result 校验：逐 op 精确类型 + 语义校验（oci_status 状态枚举、
+error content 键集/code 枚举等）。auth/role 五 op
+（current_user_decision、recent_auth_decision、actor_role_info、
+require_privileged、require_admin）另加 P1-1 输入绑定：
+`_validate→_semantic_ok→_web_semantic_ok` 全链传入实际 payload，
+`_batch45_auth_bound` 按 payload 的 username/fresh/role/label/
+actor/failed 逐项硬核对，放行与拒绝两方向都须与真实输入一致，
+payload 缺失/形状不对一律不通过回退 Python；web/deps.py 的
+extract 再与闭包真实输入算出的期望决策比对（第二道）。
+伪造 [True, super_admin]、未登录、reauth 未过、readonly 四类
+负例均不得放行（桥测试负例 + 伪造结果探针覆盖）。
+
+### Batch D2 差分证据
+
+- crate 差分：batch45 fixtures 68/68、错误信封 3/3、
+  `cargo test` 4/4。
+- shadow 双跑差分 `rust/web_batch45_shadow_differential.py`：
+  15 wired op 真实调用点 53 例 off/shadow/on 三态返回值/异常
+  全一致，shadow compared 52、mismatch 0、invalid_result 0、
+  run_failed 0，on served 58、fallback 0；守卫例断言不触发
+  Rust；未接线 2 op 断言 on 态不执行 Rust。fastapi/oci/
+  web.config/auth/security 为合成 stub，deps/桥本体为生产代码。
+- 桥测试 `tests/test_rust_bridge.py` 60 tests OK（wired 精确
+  集合含本批 15，batch45 语义负例）。
+
+### Batch D2 可 on 清单
+
+`MBOT_RUST_EXEC=on` + `MBOT_RUST_EXEC_MODULES` 显式加
+`batch45`（可与既有模块并列）即 on 上述 15 op；任一失败自动
+回退 Python。shadow 先行同理 `MBOT_RUST_EXEC=shadow`。二进制
+由 install 构建入 rust-bin/batch45-core 并写 SHA256SUMS 验签
+后才执行。本批未部署、未推送、未动 .160。
+
 ## Batch C 已接线（oci，42/95，v3.63 staging）
 
 十一 crate（batch21/22/24/27/30/31/32/34/35/37/38）共注册

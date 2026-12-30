@@ -63,6 +63,7 @@ _BINARIES = {
     # batch47 web/sftp. Installer copies each crate binary to
     # rust-bin/<crate-dir>, hence the -core suffix here.
     "batch42": "batch42-core",
+    "batch45": "batch45-core",
     "batch46": "batch46-core",
     "batch47": "batch47-core",
     # batchA (115-119): 26/103 ops wired at proven pure call sites
@@ -131,6 +132,16 @@ _OPS = {
                 "resolve_validated", "sanitize_error_text", "client_ip",
                 "csrf_token", "verify_csrf", "content_disposition",
                 "audit_line"},
+    # batch45 web/deps: every op registered; 15 wired, the rest
+    # (client_cache_clear cache-mutation race, deps_constants no
+    # call site) stay wired=False fail-closed.
+    "batch45": {"current_user_decision", "recent_auth_decision",
+                "actor_role_info", "require_privileged",
+                "require_admin", "regions_cache_hit", "region_codes",
+                "region_counts", "effective_region", "validate_region",
+                "client_key", "client_cache_clear", "oci_status",
+                "error_response", "sanitized_error_response",
+                "oci_error_response", "deps_constants"},
     "batch46": {"env_defaults", "read_secret", "persist_secret",
                 "resolve_compartment", "env_compartments",
                 "env_compartments_fallback", "effective_default_profile",
@@ -212,7 +223,7 @@ _BATCHB_MODULES = {"batch101", "batch102", "batch104", "batch107",
 # type + _semantic_ok checks, so a drifted/hostile result is
 # rejected and Python decides. Any other module keeps the strict
 # echo envelope.
-_LEGACY_BATCH_MODULES = {"batch42", "batch46", "batch47"}
+_LEGACY_BATCH_MODULES = {"batch42", "batch45", "batch46", "batch47"}
 
 # Batches 3/4/5 result validation: allowed key set per module plus
 # mandatory typed core fields; unknown keys / side-effect markers /
@@ -905,6 +916,23 @@ _RESULT_SPEC = {
     ("batch42", "verify_csrf"): {"ok": bool, "value": bool},
     ("batch42", "content_disposition"): {"ok": bool, "value": str},
     ("batch42", "audit_line"): {"ok": bool, "value": str},
+    ("batch45", "current_user_decision"): {"ok": bool, "value": list},
+    ("batch45", "recent_auth_decision"): {"ok": bool, "value": list},
+    ("batch45", "actor_role_info"): {"ok": bool, "value": dict},
+    ("batch45", "require_privileged"): {"ok": bool, "value": list},
+    ("batch45", "require_admin"): {"ok": bool, "value": list},
+    ("batch45", "regions_cache_hit"): {"ok": bool, "value": bool},
+    ("batch45", "region_codes"): {"ok": bool, "value": list},
+    ("batch45", "region_counts"): {"ok": bool, "value": dict},
+    ("batch45", "effective_region"): {"ok": bool, "value": str},
+    ("batch45", "validate_region"): {"ok": bool, "value": list},
+    ("batch45", "client_key"): {"ok": bool, "value": list},
+    ("batch45", "client_cache_clear"): {"ok": bool, "value": list},
+    ("batch45", "oci_status"): {"ok": bool, "value": int},
+    ("batch45", "error_response"): {"ok": bool, "value": dict},
+    ("batch45", "sanitized_error_response"): {"ok": bool, "value": dict},
+    ("batch45", "oci_error_response"): {"ok": bool, "value": dict},
+    ("batch45", "deps_constants"): {"ok": bool, "value": dict},
     ("batch46", "env_defaults"): {"ok": bool, "value": dict},
     ("batch46", "read_secret"): {"ok": bool, "value": str},
     ("batch46", "persist_secret"): {"ok": bool, "value": list},
@@ -1787,7 +1815,7 @@ def _validate_batchb(module, op, result):
     return True
 
 
-def _validate(module, op, result):
+def _validate(module, op, result, payload=None):
     if (module, op) in _BATCHB_SPEC:
         return _validate_batchb(module, op, result)
     if module in _BATCHA_MODULES:
@@ -1810,10 +1838,10 @@ def _validate(module, op, result):
     if (module, op) == ("batch114", "normalize_lang") \
             and result["lang"] not in ("zh", "en", None):
         return False
-    return _semantic_ok(module, op, result)
+    return _semantic_ok(module, op, result, payload)
 
 
-def _semantic_ok(module, op, result):
+def _semantic_ok(module, op, result, payload=None):
     """P1-4: value-domain checks, not just types. A type-correct but
     semantically impossible result (empty lang tag, negative/absurd chat
     id, control chars in cleaned value, inconsistent flags) is rejected
@@ -1909,7 +1937,7 @@ def _semantic_ok(module, op, result):
             h = result["handler"]
             return _ascii_ident_ok(h, 128, allow_dot=True)
     if module in _LEGACY_BATCH_MODULES:
-        return _web_semantic_ok(module, op, result["value"])
+        return _web_semantic_ok(module, op, result["value"], payload)
     return True
 
 
@@ -1924,7 +1952,104 @@ def _decision_list_ok(v, ok_len, err_len):
     return len(v) == (ok_len if v[0] else err_len)
 
 
-def _web_semantic_ok(module, op, v):
+_ACTOR_ROLE_LABELS = {
+    "super_admin": "超级管理员",
+    "iam_admin": "IAM 低权限管理员",
+    "readonly": "只读用户",
+    "bot_api": "Bot API 用户",
+}
+
+
+def _strict_eq(a, b):
+    """整值等值 + 精确类型 (bool != int, int != float), 递归。"""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, list):
+        return len(a) == len(b) and all(
+            _strict_eq(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict):
+        return set(a) == set(b) and all(
+            _strict_eq(a[k], b[k]) for k in a)
+    return a == b
+
+
+def _batch45_auth_bound(op, v, payload):
+    """P1-1: auth/role 判定必须绑定实际输入 payload。
+
+    只验 result 自报形状不够：伪造 [True, "super_admin"] 之类结果
+    能越过未登录/reauth/readonly 门。这里按 payload 的
+    username/fresh/role/label/actor/failed 逐项硬核对，放行与
+    拒绝两个方向都须与真实输入一致；payload 缺失/形状不对一律
+    不通过（dispatch 恒传 payload，校验失败回退 Python 判定）。
+    """
+    if not isinstance(payload, dict):
+        return False
+    if op == "current_user_decision":
+        if set(payload) != {"username"}:
+            return False
+        username = payload["username"]
+        if username is not None and not isinstance(username, str):
+            return False
+        if username:
+            return _strict_eq(v, [True, username])
+        return _strict_eq(v, [False, 401, "未登录，请先登录"])
+    if op == "recent_auth_decision":
+        if set(payload) != {"username", "fresh"}:
+            return False
+        username = payload["username"]
+        fresh = payload["fresh"]
+        if (username is not None and not isinstance(username, str)) \
+                or type(fresh) is not bool:
+            return False
+        if not username:
+            return _strict_eq(v, [False, 401, "未登录，请先登录"])
+        if not fresh:
+            return _strict_eq(v, [False, 403, {
+                "code": "reauth_required",
+                "detail": "敏感操作需要重新认证：请重新输入登录密码确认身份"}])
+        return _strict_eq(v, [True, username])
+    if op == "actor_role_info":
+        if set(payload) != {"role", "actor", "failed"}:
+            return False
+        role = payload["role"]
+        if type(payload["actor"]) is not bool \
+                or type(payload["failed"]) is not bool:
+            return False
+        if payload["failed"]:
+            return _strict_eq(v, {"role": "readonly", "label": "只读用户",
+                                  "low_privilege": True, "known": False})
+        if not isinstance(role, str) or not 0 < len(role) <= 64:
+            return False
+        return _strict_eq(v, {"role": role,
+                              "label": _ACTOR_ROLE_LABELS.get(role, role),
+                              "low_privilege": role != "super_admin",
+                              "known": payload["actor"]})
+    if op in ("require_privileged", "require_admin"):
+        if set(payload) != {"info"} \
+                or not isinstance(payload["info"], dict) \
+                or set(payload["info"]) != {"role", "label"}:
+            return False
+        role = payload["info"]["role"]
+        label = payload["info"]["label"]
+        if not isinstance(role, str) or not isinstance(label, str):
+            return False
+        allowed = role not in ("readonly", "bot_api") \
+            if op == "require_privileged" else role == "super_admin"
+        if allowed:
+            return _strict_eq(v, [True, {"role": role, "label": label}])
+        if op == "require_privileged":
+            detail = ("当前 Oracle 账号权限不足（角色：%s）："
+                      "该操作需要管理员权限的 Oracle 账号，"
+                      "请切换账号或请管理员授权" % label)
+        else:
+            detail = ("当前 Oracle 账号权限不足（角色：%s）："
+                      "该敏感操作只有超级管理员账号可以执行，"
+                      "请切换账号或请管理员授权" % label)
+        return _strict_eq(v, [False, 403, detail])
+    return True
+
+
+def _web_semantic_ok(module, op, v, payload=None):
     """Batch D value-domain checks: shapes, enums, bounds, no NUL.
 
     A type-correct but impossible value (relative safe_path,
@@ -1967,6 +2092,122 @@ def _web_semantic_ok(module, op, v):
             "; filename*=UTF-8''" in v and "\r" not in v and "\n" not in v
     if (module, op) == ("batch42", "audit_line"):
         return v.startswith("AUDIT user=") and " action=" in v
+    if module == "batch45":
+        # web/deps decisions: exact shapes/enums/bounds; a forged
+        # allow decision or out-of-enum status is rejected and
+        # Python decides (auth/role guards are security triggers).
+        if op in ("current_user_decision", "recent_auth_decision",
+                  "actor_role_info", "require_privileged",
+                  "require_admin"):
+            # P1-1: 不只看 result 自报 role/username，必须与实际
+            # payload 输入逐项一致才算通过（见 _batch45_auth_bound）。
+            return _batch45_auth_bound(op, v, payload)
+        # P2-1/P2-2/P2-3/P2-4 (老二复审): 其余 batch45 op 同样
+        # 绑定实际 payload 整值核对, payload 缺失/形状不对回退
+        # Python, 伪造 hit/区域/状态码/错误响应均不放行。
+        if not isinstance(payload, dict):
+            return False
+        if op == "regions_cache_hit":
+            if set(payload) != {"regions", "at", "now"} \
+                    or not isinstance(payload["regions"], dict) \
+                    or type(payload["at"]) not in (int, float) \
+                    or type(payload["now"]) not in (int, float):
+                return False
+            expected = bool(payload["regions"]) and \
+                payload["now"] - payload["at"] < 3600
+            return type(v) is bool and v is expected
+        if op == "region_codes":
+            if set(payload) != {"data"} \
+                    or not isinstance(payload["data"], list):
+                return False
+            expected = [item.get("region-name")
+                        for item in payload["data"]
+                        if isinstance(item, dict)
+                        and item.get("region-name")]
+            return _strict_eq(v, expected)
+        if op == "region_counts":
+            if set(payload) != {"regions"} \
+                    or not isinstance(payload["regions"], dict) \
+                    or not all(isinstance(c, list)
+                               for c in payload["regions"].values()):
+                return False
+            return _strict_eq(v, {name: len(codes) for name, codes
+                                  in payload["regions"].items()})
+        if op == "effective_region":
+            if set(payload) != {"region", "home"}:
+                return False
+            return _strict_eq(v, payload["region"] or payload["home"])
+        if op == "validate_region":
+            if set(payload) != {"name", "region", "subs"} \
+                    or not isinstance(payload["subs"], list):
+                return False
+            if payload["region"] and payload["subs"] \
+                    and payload["region"] not in payload["subs"]:
+                return _strict_eq(v, [False, "账号 %s 未订阅该区域：%s"
+                                      % (payload["name"],
+                                         payload["region"])])
+            return _strict_eq(v, [True, "ok"])
+        if op == "client_key":
+            if set(payload) != {"name", "region", "home"}:
+                return False
+            return _strict_eq(v, [payload["name"],
+                                  payload["region"] or payload["home"]])
+        if op in ("oci_status", "oci_error_response"):
+            # 按 deps _py 的 isinstance 判定顺序 (dict 序) 以
+            # MRO 名链绑定: 首个命中的已知类决定状态/分类。
+            if set(payload) != {"kind", "chain"} \
+                    or not isinstance(payload["chain"], list) \
+                    or not all(isinstance(c, str)
+                               for c in payload["chain"]):
+                return False
+            table = (("NotFoundError", 404, "not_found"),
+                     ("AuthError", 502, "oci_auth_error"),
+                     ("RateLimitError", 429, "oci_rate_limited"),
+                     ("QuotaExceededError", 409, "quota_exceeded"),
+                     ("OutOfCapacityError", 503, "out_of_capacity"),
+                     ("OCIError", 502, "oci_error"))
+            status, code = 502, "oci_error"
+            for name, st, cd in table:
+                if name in payload["chain"]:
+                    status, code = st, cd
+                    break
+            if op == "oci_status":
+                return type(v) is int and v == status
+            return (isinstance(v, dict)
+                    and set(v) == {"status", "content"}
+                    and type(v["status"]) is int
+                    and v["status"] == status
+                    and isinstance(v["content"], dict)
+                    and set(v["content"]) == {"ok", "error", "code"}
+                    and v["content"]["ok"] is False
+                    and _plain_str_ok(v["content"]["error"], 256)
+                    and v["content"]["code"] == code)
+        if op == "error_response":
+            if set(payload) != {"message", "status", "extra",
+                                "sanitized"} \
+                    or type(payload["status"]) is not int \
+                    or not isinstance(payload["sanitized"], str) \
+                    or not (payload["extra"] is None
+                            or isinstance(payload["extra"], dict)):
+                return False
+            content = {"ok": False, "error": payload["sanitized"]}
+            if payload["extra"]:
+                content.update(payload["extra"])
+            return _strict_eq(v, {"status": payload["status"],
+                                  "content": content})
+        if op == "sanitized_error_response":
+            if set(payload) != {"status", "fallback"} \
+                    or type(payload["status"]) is not int \
+                    or not (payload["fallback"] is None
+                            or isinstance(payload["fallback"], str)):
+                return False
+            text = "操作失败" if payload["fallback"] is None \
+                else payload["fallback"]
+            return _strict_eq(v, {"status": payload["status"],
+                                  "content": {
+                                      "ok": False, "error": text,
+                                      "code": "operation_failed"}})
+        return True
     if module == "batch46":
         # profile/region display strings: short, single-line
         return len(v) <= 256 and "\r" not in v and "\n" not in v \
@@ -2474,6 +2715,89 @@ _WIRING.update({
          "across route handlers, no single pure call site",
          "pure": "fail-closed"},
     ("batch47", "sftp_constants"):
+        {"wired": False, "site": "none: constants table, no call "
+         "site consumes a decision",
+         "pure": "fail-closed"},
+})
+
+# Batch D2 wiring (web/deps): batch45 15/17 wired at proven pure
+# call sites in web/deps.py. Session/reauth store reads, IAM actor
+# resolution, config reads, clock reads and OCI calls stay Python
+# BEFORE dispatch; raise/log/JSONResponse/client-cache mutation in
+# Python AFTER, exactly once in off/shadow/on. Secrets never cross:
+# session token, actor OCID (bool only), compartment OCID and raw
+# exception text stay in Python. client_cache_clear would need a
+# cache snapshot whose kept-list cannot be applied race-free to the
+# live client cache, and deps_constants has no consuming call site;
+# both stay wired=False. Full table: RUST-BRIDGE-WIRING.md.
+_WIRING.update({
+    ("batch45", "current_user_decision"):
+        {"wired": True, "site": "web.deps.get_current_user",
+         "pure": "username (session read by Python) -> allow/401 "
+                 "decision; token never crosses, raise stays Python"},
+    ("batch45", "recent_auth_decision"):
+        {"wired": True, "site": "web.deps.require_recent_auth",
+         "pure": "username+fresh bool (stores read by Python) -> "
+                 "allow/401/403 decision; raise stays Python"},
+    ("batch45", "actor_role_info"):
+        {"wired": True, "site": "web.deps.get_profile_actor_role",
+         "pure": "role+actor-known bool+failed bool (IAM resolve by "
+                 "Python) -> role info; actor OCID never crosses, "
+                 "log stays Python"},
+    ("batch45", "require_privileged"):
+        {"wired": True, "site": "web.deps.require_privileged_profile",
+         "pure": "{role,label} -> allow/403 decision; raise stays "
+                 "Python"},
+    ("batch45", "require_admin"):
+        {"wired": True, "site": "web.deps.require_admin_profile",
+         "pure": "{role,label} -> allow/403 decision; raise stays "
+                 "Python"},
+    ("batch45", "regions_cache_hit"):
+        {"wired": True, "site": "web.deps.get_profile_regions",
+         "pure": "cached regions+at+now (clock by Python) -> hit "
+                 "bool; OCI fetch/cache write stay Python"},
+    ("batch45", "region_codes"):
+        {"wired": True, "site": "web.deps.get_profile_regions",
+         "pure": "redacted [{region-name}] (OCI call by Python, "
+                 "tenancy/compartment never crosses) -> code list"},
+    ("batch45", "region_counts"):
+        {"wired": True, "site": "web.deps.get_region_counts",
+         "pure": "{profile:[codes]} -> {profile:count}"},
+    ("batch45", "effective_region"):
+        {"wired": True, "site": "web.deps.effective_region",
+         "pure": "region+home (config read by Python) -> effective "
+                 "region str"},
+    ("batch45", "validate_region"):
+        {"wired": True, "site": "web.deps.get_oci_client",
+         "pure": "name+region+subscribed list -> ok/error decision; "
+                 "raise stays Python"},
+    ("batch45", "client_key"):
+        {"wired": True, "site": "web.deps.get_oci_client",
+         "pure": "name+region+home -> [name,effective region]; "
+                 "client cache mutation stays Python"},
+    ("batch45", "client_cache_clear"):
+        {"wired": False, "site": "none: kept-list from a snapshot "
+         "cannot be applied race-free to the live OCIClient cache",
+         "pure": "fail-closed"},
+    ("batch45", "oci_status"):
+        {"wired": True, "site": "web.deps.oci_status",
+         "pure": "exc class name+MRO names (no exc text) -> HTTP "
+                 "status enum"},
+    ("batch45", "error_response"):
+        {"wired": True, "site": "web.deps.error_response",
+         "pure": "sanitized text (sanitize by Python, raw message "
+                 "never crosses)+status+extra -> {status,content}; "
+                 "JSONResponse stays Python"},
+    ("batch45", "sanitized_error_response"):
+        {"wired": True, "site": "web.deps.sanitized_error_response",
+         "pure": "status+fallback -> {status,content}; exc text "
+                 "never crosses, log stays Python"},
+    ("batch45", "oci_error_response"):
+        {"wired": True, "site": "web.deps.oci_error_response",
+         "pure": "exc class name+MRO names -> classified "
+                 "{status,content}; exc text never crosses, log "
+                 "stays Python"},
+    ("batch45", "deps_constants"):
         {"wired": False, "site": "none: constants table, no call "
          "site consumes a decision",
          "pure": "fail-closed"},
@@ -3363,7 +3687,7 @@ def dispatch(module, op, payload, python_fn, extract):
             _shadow_sem.release()
         if result is None:
             _count("run_failed")
-        elif not _validate(module, op, result):
+        elif not _validate(module, op, result, payload):
             _count("invalid_result")
             _warn_rate_limited("invalid:%s:%s" % (module, op),
                                "rust shadow result 校验失败 %s/%s", module, op)
@@ -3403,7 +3727,7 @@ def dispatch(module, op, payload, python_fn, extract):
         result = _run(module, op, payload, _TIMEOUT_ON)
     finally:
         _on_sem.release()
-    if result is not None and _validate(module, op, result):
+    if result is not None and _validate(module, op, result, payload):
         try:
             value = extract(result)
         except Exception:
